@@ -10,6 +10,7 @@
 
 #include <hip/hip_fp16.h>
 #include <hip/hip_runtime.h>
+#include <hipblas/hipblas.h>
 
 #include <algorithm>
 #include <cmath>
@@ -21,8 +22,6 @@
 #include <optional>
 #include <string_view>
 #include <type_traits>
-
-#include <hipblas/hipblas.h>
 
 #include "src/core/hip/managed_alloc.hpp"
 #include "src/models/glm53_flash/executor.hpp"
@@ -572,7 +571,9 @@ bool DenseLatentAttention(const float* qabs, const float* latent, float* ctx,
   if (m > 0x7fffffffU || r > 0x7fffffffU) {
     return false;
   }
-  const auto align = [](std::size_t b) { return (b + 255) & ~std::size_t{255}; };
+  const auto align = [](std::size_t b) {
+    return (b + 255) & ~std::size_t{255};
+  };
   const std::size_t s_bytes = align(m * r * sizeof(float));
   const std::size_t p_bytes = align(m * r * sizeof(__half));
   const std::size_t q_bytes = align(m * L * sizeof(__half));
@@ -587,7 +588,8 @@ bool DenseLatentAttention(const float* qabs, const float* latent, float* ctx,
   auto* q16 = reinterpret_cast<__half*>(base + s_bytes + p_bytes);
   auto* l16 = reinterpret_cast<__half*>(base + s_bytes + p_bytes + q_bytes);
   const auto grid = [](std::size_t count) {
-    return static_cast<unsigned>(std::min<std::size_t>((count + 255) / 256, 65535));
+    return static_cast<unsigned>(
+        std::min<std::size_t>((count + 255) / 256, 65535));
   };
   ToHalfKernel<<<grid(m * L), 256, 0, stream>>>(qabs, q16, m * L, scale);
   ToHalfKernel<<<grid(std::size_t{r} * L), 256, 0, stream>>>(
@@ -809,11 +811,11 @@ bool Pass(const OpContext& ctx, const Config& c, std::uint32_t layer,
   const bool dense = dense_enabled && n > 8 && !ExactPrefill() && kpool > 0 &&
                      (pos0 + n) / kpool <= budget;
   // Decode: split the rows across blocks once there are enough of them.
-  const std::uint32_t splits = std::min(
-      SplitCount(c), (pos0 + n + kSplitRows - 1) / kSplitRows);
+  const std::uint32_t splits =
+      std::min(SplitCount(c), (pos0 + n + kSplitRows - 1) / kSplitRows);
   const bool split = !ExactPrefill() && n <= kSplitMaxTokens && splits > 1;
-  if (dense && DenseLatentAttention(s.qabs, cache.latent, s.ctx, heads, n,
-                                    pos0, L, scale, stream)) {
+  if (dense && DenseLatentAttention(s.qabs, cache.latent, s.ctx, heads, n, pos0,
+                                    L, scale, stream)) {
   } else if (split) {
     const dim3 sgrid(n, heads / static_cast<std::uint32_t>(g), splits);
     const std::size_t slds = SplitLds(g, L);

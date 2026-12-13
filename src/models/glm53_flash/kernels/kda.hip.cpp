@@ -83,7 +83,8 @@ __global__ void KdaConv4Kernel(const float* qkv, std::uint32_t qkv_stride,
     if constexpr (kSaveHistory) {
       // The history after token t, for a rollback that keeps t + 1 tokens.
       if (checkpoint != nullptr && t + 1 < n_tokens) {
-        float* ck = checkpoint + (std::size_t{t} * (kKdaConvTaps - 1) * channels);
+        float* ck =
+            checkpoint + (std::size_t{t} * (kKdaConvTaps - 1) * channels);
 #pragma unroll
         for (std::uint32_t j = 0; j < kKdaConvTaps - 1; ++j)
           ck[std::size_t{j} * channels + c] = window[j];
@@ -322,9 +323,9 @@ bool KdaConv(const float* qkv, std::uint32_t qkv_stride, const float* conv_w,
   } else {
     const dim3 grid(Blocks(channels, kThreads),
                     Blocks(n_tokens, kConvTokensPerThread));
-    KdaConv4Kernel<false><<<grid, kThreads, 0, stream>>>(
-        qkv, qkv_stride, conv_w, conv_state, conv_out, n_tokens, channels,
-        nullptr);
+    KdaConv4Kernel<false>
+        <<<grid, kThreads, 0, stream>>>(qkv, qkv_stride, conv_w, conv_state,
+                                        conv_out, n_tokens, channels, nullptr);
     // Ordered after every tile has read the old history.
     KdaConvHistoryKernel<<<Blocks(channels, kThreads), kThreads, 0, stream>>>(
         qkv, qkv_stride, conv_state, n_tokens, channels);

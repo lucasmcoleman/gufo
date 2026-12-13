@@ -308,8 +308,8 @@ public:
     auto h = fed;
     h.push_back(anchor);
     const auto l = LogitsAfter(h);
-    const auto best = static_cast<TokenId>(
-        std::max_element(l.begin(), l.end()) - l.begin());
+    const auto best =
+        static_cast<TokenId>(std::max_element(l.begin(), l.end()) - l.begin());
     *draft = h.size() % 3 == 0 ? (best + 1) % vocab_ : best;
     ++drafts;
     return true;
@@ -382,43 +382,47 @@ private:
 void TestDraftMatchesPlain(const Vocab& v) {
   const std::vector<TokenId> prompt = Vocab::Text("draft test");
   for (const std::size_t chain : {1U, 2U, 3U})
-  for (const float temperature : {0.0F, 1.0F})
-  for (const bool stop_at_eos : {true, false}) {
-    glm::GenerationOptions opts;
-    opts.max_tokens = 41;
-    opts.stop_at_eos = stop_at_eos;
-    opts.sampling.temperature = temperature;
-    opts.sampling.seed = 42;
-    HistorySession plain_session(v.Size(), false);
-    HistorySession draft_session(v.Size(), true, chain);
-    glm::Generator plain(plain_session, glm::ResolveStopTokens(*v.tokenizer),
-                         v.tokenizer.get());
-    glm::Generator spec(draft_session, glm::ResolveStopTokens(*v.tokenizer),
-                        v.tokenizer.get());
-    glm::GenerationResult a;
-    glm::GenerationResult b;
-    std::string error;
-    Require(plain.Generate(prompt, opts, {}, &a, &error), "plain: " + error);
-    Require(spec.Generate(prompt, opts, {}, &b, &error), "draft: " + error);
-    const std::string mode =
-        std::string(temperature == 0.0F ? "greedy" : "sampled") +
-        (stop_at_eos ? "" : ", no stop") + ", chain " + std::to_string(chain);
-    Require(a.tokens == b.tokens,
-            mode + ": drafted output differs from plain decoding");
-    Require(a.finish_reason == b.finish_reason, mode + ": finish reason");
-    // A short run (an early stop) may keep none.
-    Require(draft_session.drafts > 0 &&
-                (b.tokens.size() < 20 || draft_session.accepted > 0),
-            mode + ": no draft was kept (" + std::to_string(b.tokens.size()) +
-                " tokens, " + std::to_string(draft_session.drafts) +
-                " drafts, vocab " + std::to_string(v.Size()) + ")");
-    // The session holds exactly the generator's tokens.
-    Require(std::ranges::equal(spec.tokens(), draft_session.fed),
-            mode + ": session and generator disagree on the held tokens");
-    std::cout << "ok   " << mode << " drafted decode identical to plain ("
-              << b.tokens.size() << " tokens, " << draft_session.drafts
-              << " drafts, " << draft_session.accepted << " kept)\n";
-  }
+    for (const float temperature : {0.0F, 1.0F})
+      for (const bool stop_at_eos : {true, false}) {
+        glm::GenerationOptions opts;
+        opts.max_tokens = 41;
+        opts.stop_at_eos = stop_at_eos;
+        opts.sampling.temperature = temperature;
+        opts.sampling.seed = 42;
+        HistorySession plain_session(v.Size(), false);
+        HistorySession draft_session(v.Size(), true, chain);
+        glm::Generator plain(plain_session,
+                             glm::ResolveStopTokens(*v.tokenizer),
+                             v.tokenizer.get());
+        glm::Generator spec(draft_session, glm::ResolveStopTokens(*v.tokenizer),
+                            v.tokenizer.get());
+        glm::GenerationResult a;
+        glm::GenerationResult b;
+        std::string error;
+        Require(plain.Generate(prompt, opts, {}, &a, &error),
+                "plain: " + error);
+        Require(spec.Generate(prompt, opts, {}, &b, &error), "draft: " + error);
+        const std::string mode =
+            std::string(temperature == 0.0F ? "greedy" : "sampled") +
+            (stop_at_eos ? "" : ", no stop") + ", chain " +
+            std::to_string(chain);
+        Require(a.tokens == b.tokens,
+                mode + ": drafted output differs from plain decoding");
+        Require(a.finish_reason == b.finish_reason, mode + ": finish reason");
+        // A short run (an early stop) may keep none.
+        Require(draft_session.drafts > 0 &&
+                    (b.tokens.size() < 20 || draft_session.accepted > 0),
+                mode + ": no draft was kept (" +
+                    std::to_string(b.tokens.size()) + " tokens, " +
+                    std::to_string(draft_session.drafts) + " drafts, vocab " +
+                    std::to_string(v.Size()) + ")");
+        // The session holds exactly the generator's tokens.
+        Require(std::ranges::equal(spec.tokens(), draft_session.fed),
+                mode + ": session and generator disagree on the held tokens");
+        std::cout << "ok   " << mode << " drafted decode identical to plain ("
+                  << b.tokens.size() << " tokens, " << draft_session.drafts
+                  << " drafts, " << draft_session.accepted << " kept)\n";
+      }
 }
 
 // ---- Stop tokens ----
