@@ -1,5 +1,6 @@
 // Full FFN parity against the independent scalar routing/SwiGLU oracle.
 // Exact scratch and activation allocations expose ragged batch overruns.
+#include <hip/hip_fp16.h>
 #include <hip/hip_runtime.h>
 
 #include <algorithm>
@@ -8,7 +9,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-#include <hip/hip_fp16.h>
 #include <iostream>
 #include <limits>
 #include <memory>
@@ -366,11 +366,10 @@ void Run(bool dense, bool shared, bool clamp, bool normalize, int routing_case,
       diff += error * error;
       norm += double(want) * want;
       if (error > 2e-5 + 2e-4 * std::abs(want))
-        throw std::runtime_error(std::string("FFN ") + what +
-                                 " pointwise parity failed at " +
-                                 std::to_string(i) +
-                                 " got=" + std::to_string(got) +
-                                 " want=" + std::to_string(want));
+        throw std::runtime_error(
+            std::string("FFN ") + what + " pointwise parity failed at " +
+            std::to_string(i) + " got=" + std::to_string(got) +
+            " want=" + std::to_string(want));
     }
     double Rel() const { return std::sqrt(diff / std::max(norm, 1e-30)); }
   } full, chunk, act_gate, act_chunk_gate;
@@ -418,25 +417,24 @@ void Run(bool dense, bool shared, bool clamp, bool normalize, int routing_case,
               static_cast<float>(Dot(gw + (mid + i) * hidden, input, hidden)),
               weights.clamp_exp);
         for (std::size_t i = 0; i < mid; ++i) {
-          act_gate.Add("act", (row + r) * mid + i, act_full[(row + r) * mid + i],
-                       cpu_act[i]);
+          act_gate.Add("act", (row + r) * mid + i,
+                       act_full[(row + r) * mid + i], cpu_act[i]);
           act_chunk_gate.Add("chunk act", (row + r) * mid + i,
                              act_chunks[(row + r) * mid + i], cpu_act[i]);
         }
       }
     }
     if (q8)
-      RoutedFfnQ8(input, gate_up.data(), down.host.data(), hidden, mid,
-                  routing, weights.clamp_exp, q_gate_up, q_down, tokens <= 8,
+      RoutedFfnQ8(input, gate_up.data(), down.host.data(), hidden, mid, routing,
+                  weights.clamp_exp, q_gate_up, q_down, tokens <= 8,
                   q_down ? act_full.data() + row * mid : nullptr, output);
     else
-      glm::reference::RoutedFfn(input, gate_up.data(), down.host.data(),
-                                hidden, mid, routing, weights.clamp_exp,
-                                output);
+      glm::reference::RoutedFfn(input, gate_up.data(), down.host.data(), hidden,
+                                mid, routing, weights.clamp_exp, output);
     auto* output_chunks = want_chunks.data() + std::size_t(t) * hidden;
     if (chunk_q8_oracle)
-      RoutedFfnQ8(input, gate_up.data(), down.host.data(), hidden, mid,
-                  routing, weights.clamp_exp, q_gate_up, q_down, /*vec=*/true,
+      RoutedFfnQ8(input, gate_up.data(), down.host.data(), hidden, mid, routing,
+                  weights.clamp_exp, q_gate_up, q_down, /*vec=*/true,
                   q_down ? act_chunks.data() + row * mid : nullptr,
                   output_chunks);
     if (shared) {

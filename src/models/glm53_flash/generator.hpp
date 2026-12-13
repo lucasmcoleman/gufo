@@ -274,9 +274,9 @@ private:
   const Tokenizer* tokenizer_;
   std::vector<TokenId> tokens_;
   std::vector<float> logits_;
-  std::vector<float> rows_;       ///< ExtendDrafted's verified rows.
-  std::vector<TokenId> drafts_;   ///< ExtendDrafted's drafts.
-  std::vector<TokenId> verify_;   ///< ExtendDrafted's forwarded tokens.
+  std::vector<float> rows_;      ///< ExtendDrafted's verified rows.
+  std::vector<TokenId> drafts_;  ///< ExtendDrafted's drafts.
+  std::vector<TokenId> verify_;  ///< ExtendDrafted's forwarded tokens.
   bool logits_valid_{false};
   bool needs_reset_{false};  ///< After a failure or Invalidate.
 };

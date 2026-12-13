@@ -48,9 +48,9 @@ __global__ void PoolKernel(const float* ik, const float* ig,
     };
     const auto logit_at = [&](std::uint32_t i) {
       const std::uint32_t pos = (p * kpool) + i;
-      const float g = pos < pos0
-                          ? ring_gate[(std::size_t{pos % (2 * kpool)} * idim) + d]
-                          : ig[(std::size_t{pos - pos0} * idim) + d];
+      const float g =
+          pos < pos0 ? ring_gate[(std::size_t{pos % (2 * kpool)} * idim) + d]
+                     : ig[(std::size_t{pos - pos0} * idim) + d];
       return g + ape[(std::size_t{i} * idim) + d];
     };
     float maximum = -INFINITY;

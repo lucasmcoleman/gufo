@@ -244,9 +244,9 @@ bool KdaPass(const OpContext& ctx, const Config& config,
   scope.emplace(ctx.profiler, "kda/proj_qkv", stream);
   bool ok = LaunchProjection(w.qkv, x, s.qkv, n, stream);
   scope.emplace(ctx.profiler, "kda/conv", stream);
-  ok = ok && rocm::KdaConv(s.qkv, channels, w.conv_w, state.conv, s.conv, n,
-                           channels, stream,
-                           state.record ? state.conv_ckpt : nullptr);
+  ok = ok &&
+       rocm::KdaConv(s.qkv, channels, w.conv_w, state.conv, s.conv, n, channels,
+                     stream, state.record ? state.conv_ckpt : nullptr);
   scope.emplace(ctx.profiler, "kda/proj_f", stream);
   ok = ok && LaunchProjection(w.f_a, x, s.low, n, stream);
   ok = ok && LaunchProjection(w.f_b, s.low, s.f, n, stream);
@@ -748,8 +748,8 @@ bool Executor::Init(std::string* error) {
       std::min<std::uint32_t>(8, config_.indexer_kpool + 1);
   if (options_.max_verify_tokens == 0 ||
       options_.max_verify_tokens > verify_max) {
-    return Fail(error, "max_verify_tokens must be 1.." +
-                           std::to_string(verify_max));
+    return Fail(error,
+                "max_verify_tokens must be 1.." + std::to_string(verify_max));
   }
   if (hipStreamCreate(&stream_) != hipSuccess) {
     return Fail(error, "hipStreamCreate failed");
@@ -816,13 +816,12 @@ bool Executor::Init(std::string* error) {
       }
       if (options_.max_verify_tokens > 1) {
         const std::size_t keep = options_.max_verify_tokens - 1;
-        const std::size_t conv = std::size_t{c.ssm_conv_kernel - 1} * 3 *
-                                 c.KdaDim() * sizeof(float);
+        const std::size_t conv =
+            std::size_t{c.ssm_conv_kernel - 1} * 3 * c.KdaDim() * sizeof(float);
         const std::size_t recurrent = std::size_t{c.num_heads} *
                                       c.kda_head_dim * c.kda_head_dim *
                                       sizeof(float);
-        kda_[il].conv_ckpt =
-            static_cast<float*>(arena_.Allocate(keep * conv));
+        kda_[il].conv_ckpt = static_cast<float*>(arena_.Allocate(keep * conv));
         kda_[il].recurrent_ckpt =
             static_cast<float*>(arena_.Allocate(keep * recurrent));
         if (kda_[il].conv_ckpt == nullptr ||
@@ -875,9 +874,8 @@ bool Executor::Init(std::string* error) {
                  ? UploadF32(arena_, {&l.nextn_hnorm}, hidden, "hnorm", &why)
                  : nullptr;
     // shared_head_norm, else the trunk's output_norm (llama.cpp graph_mtp).
-    const TensorRef& head_norm = l.nextn_head_norm.empty()
-                                     ? weights_.output_norm
-                                     : l.nextn_head_norm;
+    const TensorRef& head_norm =
+        l.nextn_head_norm.empty() ? weights_.output_norm : l.nextn_head_norm;
     nextn_head_norm_ = hnorm_ != nullptr ? UploadF32(arena_, {&head_norm},
                                                      hidden, "head_norm", &why)
                                          : nullptr;
@@ -980,8 +978,8 @@ bool Executor::Reset() {
   }
   if (options_.nextn && mla_[config_.num_layers].data != nullptr) {
     const MlaCache& cache = mla_[config_.num_layers];
-    ok = ok && hipMemsetAsync(cache.data, 0, cache.bytes, stream_) ==
-                   hipSuccess;
+    ok =
+        ok && hipMemsetAsync(cache.data, 0, cache.bytes, stream_) == hipSuccess;
   }
   ok = ok && hipStreamSynchronize(stream_) == hipSuccess;
   position_ = 0;
@@ -1055,15 +1053,15 @@ bool Executor::Rollback(std::uint32_t keep) {
     }
     const KdaState& k = kda_[il];
     const std::size_t at = keep - 1;
-    ok = hipMemcpyAsync(k.recurrent,
-                        reinterpret_cast<const std::uint8_t*>(k.recurrent_ckpt) +
-                            (at * recurrent),
-                        recurrent, hipMemcpyDeviceToDevice,
-                        stream_) == hipSuccess &&
-         hipMemcpyAsync(k.conv,
-                        reinterpret_cast<const std::uint8_t*>(k.conv_ckpt) +
-                            (at * conv),
-                        conv, hipMemcpyDeviceToDevice, stream_) == hipSuccess;
+    ok = hipMemcpyAsync(
+             k.recurrent,
+             reinterpret_cast<const std::uint8_t*>(k.recurrent_ckpt) +
+                 (at * recurrent),
+             recurrent, hipMemcpyDeviceToDevice, stream_) == hipSuccess &&
+         hipMemcpyAsync(
+             k.conv,
+             reinterpret_cast<const std::uint8_t*>(k.conv_ckpt) + (at * conv),
+             conv, hipMemcpyDeviceToDevice, stream_) == hipSuccess;
   }
   ok = ok && hipStreamSynchronize(stream_) == hipSuccess;
   if (!ok) {

@@ -235,8 +235,7 @@ void RunCase(std::size_t batch, std::size_t m, std::size_t k, bool dual) {
   void* d_q8 = nullptr;
   float* d_y = nullptr;
   float* d_y2 = nullptr;
-  const std::size_t q8_bytes =
-      gufo::hip::QuantizedActivationBytes(batch, k);
+  const std::size_t q8_bytes = gufo::hip::QuantizedActivationBytes(batch, k);
   HIP_CHECK(hipMalloc(&d_w, h_w.size() * sizeof(HostQ8_0Block)));
   HIP_CHECK(hipMalloc(&d_w2, h_w2.size() * sizeof(HostQ8_0Block)));
   HIP_CHECK(hipMalloc(&d_x_bf16, h_x_bf16.size() * sizeof(std::uint16_t)));

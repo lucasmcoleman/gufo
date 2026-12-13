@@ -65,11 +65,14 @@ constexpr double kTol = 1e-5;
 // measures ~8e-3 rel L2 at these shapes).
 constexpr double kDenseTol = 5e-3;
 constexpr double kQ8Tol = 1.5e-2;
-bool Approx() { return !glm::ExactPrefill(); }
+bool Approx() {
+  return !glm::ExactPrefill();
+}
 // The tolerance-only checks pair with this: MaxTokenRel's reductions can drop
 // a NaN row (max(NaN, 0) == 0), so nonfinite outputs are rejected first.
 bool AllFinite(const std::vector<float>& v) {
-  return std::all_of(v.begin(), v.end(), [](float f) { return std::isfinite(f); });
+  return std::all_of(v.begin(), v.end(),
+                     [](float f) { return std::isfinite(f); });
 }
 
 void Hip(hipError_t e, const char* what) {
@@ -741,22 +744,24 @@ void SyntheticCheck(Verdict& v, const std::string& label, const glm::Config& c,
     std::uint32_t bad = 0;
     const double rs = MaxTokenRel(ys, y, c.hidden_size, T, &bad);
     if (Approx())
-      v.Check(AllFinite(ys) && rs <= kDenseTol, label + ": " + name + " vs prefill " +
-                                   std::to_string(T) + " max rel " + Sci(rs) +
-                                   " (<= " + Sci(kDenseTol) + ")");
+      v.Check(AllFinite(ys) && rs <= kDenseTol,
+              label + ": " + name + " vs prefill " + std::to_string(T) +
+                  " max rel " + Sci(rs) + " (<= " + Sci(kDenseTol) + ")");
     else
       v.Check(Same(ys, y), label + ": " + name + " bit-identical to prefill " +
-                               std::to_string(T) + " (max rel " + Sci(rs) + ")");
+                               std::to_string(T) + " (max rel " + Sci(rs) +
+                               ")");
   }
   if (limited_scratch > 0) {
     GpuSeq small(c, w, 0, T + 3, limited_scratch);
     const auto yl = small.Run(x, T, {T});
     const double rl = MaxTokenRel(yl, y, c.hidden_size, T, nullptr);
     if (Approx())
-      v.Check(AllFinite(yl) && rl <= kDenseTol, label + ": one call with scratch for " +
-                                   std::to_string(limited_scratch) +
-                                   " tokens (internal passes) max rel " +
-                                   Sci(rl) + " (<= " + Sci(kDenseTol) + ")");
+      v.Check(AllFinite(yl) && rl <= kDenseTol,
+              label + ": one call with scratch for " +
+                  std::to_string(limited_scratch) +
+                  " tokens (internal passes) max rel " + Sci(rl) +
+                  " (<= " + Sci(kDenseTol) + ")");
     else
       v.Check(Same(yl, y), label + ": one call with scratch for " +
                                std::to_string(limited_scratch) +

@@ -1,10 +1,10 @@
 #pragma once
-// Prefill projections (see the crossover in PrefillQuantGemm) for quantized weights: Q8_1 activations
-// into one WMMA GEMM that reads the weights once per tile column, instead of
-// LaunchBatchedQuantGEMMFp32, which has no GLM-shape fast path past 8 tokens
-// and re-streams the whole matrix once per 8 tokens (32 times per 256-token
-// pass). This rounds the activations to 8 bits, like llama.cpp's MMQ;
-// GUFO_GLM53_EXACT_PREFILL=1 keeps the exact FP32 path.
+// Prefill projections (see the crossover in PrefillQuantGemm) for quantized
+// weights: Q8_1 activations into one WMMA GEMM that reads the weights once per
+// tile column, instead of LaunchBatchedQuantGEMMFp32, which has no GLM-shape
+// fast path past 8 tokens and re-streams the whole matrix once per 8 tokens (32
+// times per 256-token pass). This rounds the activations to 8 bits, like
+// llama.cpp's MMQ; GUFO_GLM53_EXACT_PREFILL=1 keeps the exact FP32 path.
 
 #include <hip/hip_runtime.h>
 
@@ -67,10 +67,9 @@ inline constexpr int kScratchDenseAttention = 1;
 /// Y[tokens, rows] = X[tokens, cols] W^T through the prefill WMMA path when it
 /// applies; returns false (nothing launched) when the caller should use its
 /// exact path instead.
-inline bool PrefillQuantGemm(core::GgmlType type, const void* w,
-                             const float* x, float* y, std::size_t tokens,
-                             std::size_t rows, std::size_t cols,
-                             hipStream_t stream) {
+inline bool PrefillQuantGemm(core::GgmlType type, const void* w, const float* x,
+                             float* y, std::size_t tokens, std::size_t rows,
+                             std::size_t cols, hipStream_t stream) {
   // Only the two dense types GLM's projections use, each of which the WMMA
   // path is known to handle (Qwen prefill runs both through it).
   // Crossover from glm53_flash_proj_bench on gfx1151 (GLM shapes, Q6_K and
@@ -82,9 +81,9 @@ inline bool PrefillQuantGemm(core::GgmlType type, const void* w,
       (type != core::GgmlType::kQ8_0 && type != core::GgmlType::kQ6_K) ||
       !(tokens >= 64 || (tokens >= 24 && elements >= (std::size_t{8} << 20))))
     return false;
-  void* q8 = StreamScratch(
-      kScratchPrefillQ8, ::gufo::hip::QuantizedActivationBytes(tokens, cols),
-      stream);
+  void* q8 = StreamScratch(kScratchPrefillQ8,
+                           ::gufo::hip::QuantizedActivationBytes(tokens, cols),
+                           stream);
   if (!q8)
     return false;
   ::gufo::hip::LaunchQuantizeActivationQ8_1FromFp32(x, q8, tokens, cols,
