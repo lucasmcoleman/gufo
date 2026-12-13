@@ -16,6 +16,8 @@ concurrency:
 jobs:
   release:
     name: Create daily release
+    # Forks lack the release app's credentials and must not publish releases.
+    if: github.repository == 'gufo-org/gufo'
     runs-on: ubuntu-latest
     # The release PR waits for the full Devlab functional run (about an hour).
     timeout-minutes: 180
