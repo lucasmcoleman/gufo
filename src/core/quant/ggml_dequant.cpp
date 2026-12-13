@@ -313,8 +313,9 @@ void DequantizeQ2_K(const void* src, float* dst, std::size_t k) {
           const float dl = d * static_cast<float>(sc & 0xF);
           const float ml = dmin * static_cast<float>(sc >> 4);
           for (int l = 0; l < 16; ++l) {
-            *y++ = (dl * static_cast<float>((q[(half * 16) + l] >> shift) & 3)) -
-                   ml;
+            *y++ =
+                (dl * static_cast<float>((q[(half * 16) + l] >> shift) & 3)) -
+                ml;
           }
         }
       }

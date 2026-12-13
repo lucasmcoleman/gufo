@@ -11,8 +11,8 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 #include <cstdint>
+#include <cstring>
 #include <iostream>
 #include <random>
 #include <stdexcept>
@@ -295,12 +295,11 @@ bool RunGpu(const Inputs& in, Device& d, std::uint32_t t0, std::uint32_t n,
                            in.beta_stride, d.qn.get() + tw, d.kn.get() + tw,
                            d.beta.get() + (std::size_t{t0} * H), n, H, kL2Eps,
                            stream);
-  ok = ok && rocm::KdaRecurrent(d.qn.get() + tw, d.kn.get() + tw,
-                                conv + (2 * in.width), in.channels,
-                                d.decay.get() + tw,
-                                d.beta.get() + (std::size_t{t0} * H),
-                                d.state.get(), d.o.get() + tw, n, H, stream,
-                                state_ckpt);
+  ok = ok &&
+       rocm::KdaRecurrent(
+           d.qn.get() + tw, d.kn.get() + tw, conv + (2 * in.width), in.channels,
+           d.decay.get() + tw, d.beta.get() + (std::size_t{t0} * H),
+           d.state.get(), d.o.get() + tw, n, H, stream, state_ckpt);
   ok = ok && rocm::KdaOutput(d.o.get() + tw,
                              d.gate.get() + (std::size_t{t0} * in.gate_stride),
                              in.gate_stride, d.norm_w.get(), kRmsEps,
@@ -411,12 +410,10 @@ void RunCheckpointCase(std::uint32_t T, std::uint32_t H, std::uint32_t prefill,
                     hist * sizeof(float)) == 0 &&
         std::memcmp(st.data(), ck_state.data() + ((keep - 1) * state),
                     state * sizeof(float)) == 0;
-    const std::string what = "H=" + std::to_string(H) + " verify " +
-                             std::to_string(n) + " after " +
-                             std::to_string(prefill) + ": checkpoint " +
-                             std::to_string(keep) +
-                             " bit-identical to a pass of " +
-                             std::to_string(keep);
+    const std::string what =
+        "H=" + std::to_string(H) + " verify " + std::to_string(n) + " after " +
+        std::to_string(prefill) + ": checkpoint " + std::to_string(keep) +
+        " bit-identical to a pass of " + std::to_string(keep);
     std::cout << (same ? "ok   " : "FAIL ") << what << "\n";
     if (!same)
       ++failures;

@@ -6,7 +6,6 @@
 #include <cmath>
 #include <cstdlib>
 #include <limits>
-
 #include <optional>
 #include <type_traits>
 
@@ -154,7 +153,7 @@ __global__ void FloatProject(const void* w, bool bf16, const float* x,
 // Acc = double is the exact path (decode, GUFO_GLM53_EXACT_PREFILL). Prefill
 // uses float: gfx1151 runs FP64 at a small fraction of the FP32 rate, which
 // made the 4096 x 288 router cost ~4 ms per MoE layer per 256-token pass.
-template <typename Acc>
+template<typename Acc>
 __global__ void FloatProjectWave(const void* w, bool bf16, const float* x,
                                  const std::int32_t* ids, float* y,
                                  std::size_t count, std::uint32_t routes,
@@ -266,8 +265,8 @@ bool UseDs4(const DeviceMatrix& gate, const DeviceMatrix& up,
 
 constexpr std::uint32_t kVecTokens = 8;
 
-bool Ds4GateUp(const DeviceMatrix& gate, const DeviceMatrix& up,
-               const float* x, const std::int32_t* ids, float* g, float* u,
+bool Ds4GateUp(const DeviceMatrix& gate, const DeviceMatrix& up, const float* x,
+               const std::int32_t* ids, float* g, float* u,
                std::uint32_t tokens, std::uint32_t routes, Stream stream) {
   const int m = static_cast<int>(gate.rows), k = static_cast<int>(gate.cols),
             t = static_cast<int>(tokens), e = static_cast<int>(gate.experts),
@@ -294,8 +293,8 @@ bool Ds4GateUp(const DeviceMatrix& gate, const DeviceMatrix& up,
   if (tokens <= kVecTokens)
     return ds4_mmq_iq2_xxs_moe_vec(gate.data, x, ids, g, m, k, t, e, r,
                                    stream) == 0 &&
-           ds4_mmq_iq2_xxs_moe_vec(up.data, x, ids, u, m, k, t, e, r,
-                                   stream) == 0;
+           ds4_mmq_iq2_xxs_moe_vec(up.data, x, ids, u, m, k, t, e, r, stream) ==
+               0;
   // The paired MMQ shares one activation quantization and expert map
   // between gate and up. Token-bound: a token's top-k experts are distinct,
   // so no expert gets more rows than there are tokens, and the launch grid is
@@ -355,9 +354,9 @@ bool Project(const DeviceMatrix& w, const float* x, const std::int32_t* ids,
     } else {
       const auto grid =
           static_cast<unsigned>(std::min<std::size_t>((n + 7) / 8, 65535));
-      (tokens > 8 && !ExactPrefill() ? FloatProjectWave<float>
-                                     : FloatProjectWave<double>)<<<grid, 256, 0,
-                                                                   stream>>>(
+      (tokens > 8 && !ExactPrefill()
+           ? FloatProjectWave<float>
+           : FloatProjectWave<double>)<<<grid, 256, 0, stream>>>(
           w.data, w.type == GgmlType::kBF16, x, ids, y, n, routes, w.rows,
           w.cols, broadcast);
     }
@@ -668,8 +667,8 @@ bool FfnForward(const OpContext& ctx, const Config& c, std::uint32_t layer,
           ptr(b.raw_weights), ptr(b.norm_weights), c.num_experts,
           c.num_experts_used, c.expert_weights_scale, c.expert_weights_norm);
     else
-      Route<<<static_cast<unsigned>((std::size_t{tokens} + 255) / 256), 256,
-              0, ctx.stream>>>(
+      Route<<<static_cast<unsigned>((std::size_t{tokens} + 255) / 256), 256, 0,
+              ctx.stream>>>(
           ptr(b.logits), w.router_bias, ptr(b.probs), ids, ptr(b.weights),
           ptr(b.raw_weights), ptr(b.norm_weights), tokens, c.num_experts,
           c.num_experts_used, c.expert_weights_scale, c.expert_weights_norm);

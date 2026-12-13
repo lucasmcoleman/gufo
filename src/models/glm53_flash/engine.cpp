@@ -136,10 +136,9 @@ public:
     drafted_ = true;
     if (draft_result_.logits.size() != vocab_)
       return Fail(error, "GLM-5.3-Flash draft returned no logits");
-    *draft = static_cast<TokenId>(
-        std::max_element(draft_result_.logits.begin(),
-                         draft_result_.logits.end()) -
-        draft_result_.logits.begin());
+    *draft = static_cast<TokenId>(std::max_element(draft_result_.logits.begin(),
+                                                   draft_result_.logits.end()) -
+                                  draft_result_.logits.begin());
     return true;
   }
 
@@ -165,10 +164,10 @@ public:
         return false;
       if (draft_result_.logits.size() != vocab_)
         return Fail(error, "GLM-5.3-Flash draft returned no logits");
-      drafts->push_back(static_cast<TokenId>(
-          std::max_element(draft_result_.logits.begin(),
-                           draft_result_.logits.end()) -
-          draft_result_.logits.begin()));
+      drafts->push_back(
+          static_cast<TokenId>(std::max_element(draft_result_.logits.begin(),
+                                                draft_result_.logits.end()) -
+                               draft_result_.logits.begin()));
     }
     if (drafts->size() > 1 && !executor_.RewindNextn(anchor_end))
       return Fail(error, "GLM-5.3-Flash draft rewind failed");
@@ -252,12 +251,11 @@ private:
         h_prev.insert(h_prev.end(), result_.hidden.begin(),
                       result_.hidden.end());
       }
-      if (!executor_.Forward(all.last(1), logits != nullptr, &result_,
-                             nullptr, error))
+      if (!executor_.Forward(all.last(1), logits != nullptr, &result_, nullptr,
+                             error))
         return false;
     }
-    if (result_.hidden.size() < hidden_ ||
-        result_.hidden.size() % hidden_ != 0)
+    if (result_.hidden.size() < hidden_ || result_.hidden.size() % hidden_ != 0)
       return Fail(error, "GLM-5.3-Flash forward returned no hidden row");
     if (fused_)
       h_prev.insert(h_prev.end(), result_.hidden.begin(),
@@ -302,8 +300,8 @@ private:
       false);
   std::vector<float> logits;
   const auto argmax = [&] {
-    return static_cast<TokenId>(
-        std::max_element(logits.begin(), logits.end()) - logits.begin());
+    return static_cast<TokenId>(std::max_element(logits.begin(), logits.end()) -
+                                logits.begin());
   };
   if (prompt.empty() || !session->Forward(prompt, &logits, error))
     return false;
@@ -313,8 +311,7 @@ private:
   if (session->CanDraft()) {
     TokenId verify[2] = {argmax(), 0};
     if (!session->Draft(verify[0], &verify[1], error) ||
-        !session->Verify(verify, &logits, error) ||
-        !session->Accept(1, error))
+        !session->Verify(verify, &logits, error) || !session->Accept(1, error))
       return false;
   }
   return session->Reset(error);
@@ -339,13 +336,10 @@ bool RuntimeAvailable(std::string* error) {
 }
 
 #if defined(GLM53_ROCM_BUILD)
-std::unique_ptr<ForwardSession> MakeExecutorSession(Executor& executor,
-                                                    std::uint32_t capacity,
-                                                    std::uint32_t vocab,
-                                                    bool fused_last_logits,
-                                                    std::uint32_t draft_hidden,
-                                                    std::uint32_t max_drafts,
-                                                    float chain_gate) {
+std::unique_ptr<ForwardSession> MakeExecutorSession(
+    Executor& executor, std::uint32_t capacity, std::uint32_t vocab,
+    bool fused_last_logits, std::uint32_t draft_hidden,
+    std::uint32_t max_drafts, float chain_gate) {
   auto session = std::make_unique<ExecutorSession>(executor, capacity, vocab,
                                                    fused_last_logits);
   if (draft_hidden != 0)
